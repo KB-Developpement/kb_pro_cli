@@ -168,3 +168,31 @@ func TestFirstActivationInABenchUsesTheBenchDirectory(t *testing.T) {
 		t.Fatalf("ConfigDir = %s, want %s (existing activation)", got, want)
 	}
 }
+
+// `kb updates` reports an app the server listed in the very answer it reads.
+func TestUpdatesReportsAnAppFromTheSameAnswer(t *testing.T) {
+	h := newBenchH(t)
+	entries := []apps.CatalogEntry{catEntry("kb_pro"), catEntry("kb_new")}
+	withCatalog(t, entries)
+	if out, err := h.exec("add", "--apps", "kb_pro,kb_new"); err != nil {
+		t.Fatalf("kb add: %v\n%s", err, out)
+	}
+	// A run that starts without the catalogue: only the built-in list.
+	if err := os.Remove(filepath.Join(config.ConfigDir(), "catalog.json")); err != nil {
+		t.Fatal(err)
+	}
+	apps.All = apps.Builtin()
+	rows, err := checkUpdates(context.Background(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range rows {
+		if r.App == "kb_new" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("kb_new is missing from the rows: %+v", rows)
+	}
+}

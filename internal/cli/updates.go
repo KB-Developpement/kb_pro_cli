@@ -231,7 +231,11 @@ func checkUpdates(ctx context.Context, spin bool) ([]updateRow, error) {
 	if err != nil {
 		return nil, err
 	}
-	useCatalog(serverURL, resp.Catalog)
+	// The answer may name apps the list did not hold when the bench was read:
+	// read it again so this very run reports them.
+	if before := len(apps.All); useCatalog(serverURL, resp.Catalog) || len(apps.All) != before {
+		installs = collectInstalls()
+	}
 	return compareApps(installs, resp), nil
 }
 

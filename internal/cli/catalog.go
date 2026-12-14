@@ -51,22 +51,24 @@ func loadCachedCatalog() {
 }
 
 // useCatalog stores the catalogue of a GET /apps answer and makes it the app
-// list. An answer without one (an older server) changes nothing.
-func useCatalog(serverURL string, entries []apps.CatalogEntry) {
+// list. An answer without one (an older server) changes nothing. It reports
+// whether the list was replaced.
+func useCatalog(serverURL string, entries []apps.CatalogEntry) bool {
 	if len(entries) == 0 {
-		return
+		return false
 	}
 	rows, skipped := apps.FromCatalog(entries)
 	for _, s := range skipped {
 		errlog.Logf("app catalogue: left out %s", s)
 	}
 	if len(rows) == 0 {
-		return
+		return false
 	}
 	if err := apps.SaveCatalog(config.ConfigDir(), serverURL, entries, time.Now()); err != nil {
 		errlog.Logf("app catalogue: not saved: %v", err)
 	}
 	apps.Use(rows)
+	return true
 }
 
 // refreshCatalog reads the catalogue from the license server when the cached
