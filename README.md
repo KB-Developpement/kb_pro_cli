@@ -293,7 +293,15 @@ What this means in practice:
 
 ### Configuration & credentials
 
-`~/.config/kb/` stores:
+**Where the files live.** The configuration directory is, first match wins:
+
+1. `KB_CONFIG_DIR` when set;
+2. `<bench>/.kb/config` when that directory exists (`<bench>` is `KB_BENCH_ROOT`, default `/workspace/frappe-bench`);
+3. `~/.config/kb`.
+
+In a container bench the home directory belongs to one container: it is lost when the container is recreated (the new installation would cost an activation seat) and the worker and scheduler containers do not see it. The bench directory is a mount they share. From 0.11.0 a **first** `kb activate` run inside a bench creates `<bench>/.kb/config` and writes there; an installation already activated from `~/.config/kb` stays where it is until you run **`kb license relocate`**, which moves the files (the machine id moves with them, so the activation is unchanged). KB Frappe reads `<bench>/.kb/config/license.jwt` from 1.0.11; kb checks the installed KB Frappe and keeps `~/.config/kb` on an older one (and `kb license relocate` refuses).
+
+The directory stores:
 
 | File | Meaning |
 |------|---------|
@@ -303,6 +311,7 @@ What this means in practice:
 | `license_key` | Stored license key (0600; replaced only after successful activation). |
 | `machine-id` | Random 128-bit id identifying this installation (mode `0600`, created once, never rewritten). Deleting it changes the fingerprint and costs an activation seat. |
 | `previous-fingerprint` | Fingerprint of the activation superseded when this installation's identity changed; only used to print the `kbls remove-activation` hint. Cleared on the next successful activation. |
+| `catalog.json` | The app list last read from the license server, and when (see **Available apps**). Safe to delete. |
 | `error.log` | Timestamped log of every error shown to the user (mode `0600`, capped at ~512 KB). |
 
 `config.json` fields:
@@ -327,7 +336,15 @@ The wizard may still collect a PAT for historical reasons; it is **not** used fo
 
 ## Available apps
 
-Names and default **tier** metadata (authoritative allowed list is always the **`allowed_apps`** claim in your JWT):
+**The list of apps is held by the license server**, not by this program. `GET /apps` returns the server's app catalogue (identifier, title, tier, repository, Python package, older names); kb stores it in `catalog.json`, reads it at start, and reads it again from the server after `kb activate`, on `kb updates`, and before an install or upgrade when the stored copy is more than an hour old. A new app, or a renamed repository, therefore needs no kb release. Until the catalogue has been read once, and against a server older than 0.12.0, kb uses the list compiled into it, shown below.
+
+Rules kb applies to a catalogue:
+
+- For an app kb installs, the identifier is the Python package name and the directory under `apps/`. An entry where they differ is left out and logged in `error.log` (only `kb_frappe`, which installs as `frappe`, is the exception and is handled by `kb init-kb-frappe`).
+- An app may have older identifiers (`HR2025` for `kb_rh`, `AchatsExtern` for `kb_impexp`). kb accepts them on the command line and on a license; it always writes the current one.
+- The release line kb installs by default is the one of this kb build (line 1), whatever the server's default is.
+
+What you may install is always the **`allowed_apps`** claim of your license.
 
 | App | Repository | Default tier | Notes |
 |-----|------------|--------------|-------|
@@ -337,10 +354,11 @@ Names and default **tier** metadata (authoritative allowed list is always the **
 | `kb_cheque` | KB-Developpement/kb_cheque | standard | |
 | `kb_facilite` | KB-Developpement/kb_facilite | standard | |
 | `kb_print` | KB-Developpement/kb_print | standard | |
-| `HR2025` | KB-Developpement/HR2025 | full | |
+| `kb_rh` | KB-Developpement/kb_rh | full | Formerly `HR2025` |
 | `kb_distri` | KB-Developpement/kb_distri | full | |
 | `kb_commercial` | KB-Developpement/kb_commercial | full | |
-| `AchatsExtern` | KB-Developpement/AchatsExtern | full | |
+| `kb_impexp` | KB-Developpement/kb_impexp | full | Formerly `AchatsExtern` |
+| `kb_lending` | KB-Developpement/kb_lending | full | |
 
 ## Commands
 
@@ -349,6 +367,7 @@ All subcommands accept the global flags listed below unless noted.
 ```
 kb                         Interactive main menu (init wizard if ~/.config/kb/config.json is missing)
 kb init                    First-time setup wizard — same fields as Settings (TTY; no --no-input)
+kb license relocate        Move the license files from ~/.config/kb to <bench>/.kb/config
 kb config                  Edit ~/.config/kb/config.json interactively (TTY; no --no-input)
 kb add                     Download apps into bench: extract, pip install -e, build assets (--apps, optional --version when one app, --skip-frappe-check)
 kb site-install            Install already-downloaded apps on this site via bench install-app (--apps, --skip-frappe-check)

@@ -20,6 +20,13 @@ type App struct {
 	Package string
 	// Directory is the apps/<directory> folder. Phase 0 defaults it to Name.
 	Directory string
+	// Repo is the GitHub repository name when it differs from Name.
+	Repo string
+	// Title is the name shown to people; empty means Name.
+	Title string
+	// Aliases are older license identifiers of the same app (HR2025 for
+	// kb_rh). A license that holds one covers the app.
+	Aliases []string
 }
 
 // row builds a registry row with the Phase 0 defaults: line 1, and package and
@@ -38,9 +45,14 @@ func row(name, tier string) App {
 // LicenseID is the identifier used in the license token and in /download/{app}.
 func (a App) LicenseID() string { return a.Name }
 
-// Repository is the GitHub repository name under the KB-Developpement org.
-// Phase 0: equal to Name.
-func (a App) Repository() string { return a.Name }
+// Repository is the GitHub repository name under the KB-Developpement org:
+// Repo when the catalogue names one, otherwise Name.
+func (a App) Repository() string {
+	if a.Repo != "" {
+		return a.Repo
+	}
+	return a.Name
+}
 
 // PackageName is the Python/Frappe app name, defaulting to Name.
 func (a App) PackageName() string {
@@ -58,18 +70,36 @@ func (a App) Dir() string {
 	return a.Name
 }
 
-// All is the list of KB-Developpement apps available for installation.
-var All = []App{
-	row("kb_pro", "standard"),
-	row("kb_compta", "standard"),
-	row("kb_cheque", "standard"),
-	row("kb_facilite", "standard"),
-	row("kb_print", "standard"),
-	row("HR2025", "full"),
-	row("kb_distri", "full"),
-	row("kb_commercial", "full"),
-	row("AchatsExtern", "full"),
+// aliased is row plus the app's older license identifiers.
+func aliased(name, tier string, aliases ...string) App {
+	a := row(name, tier)
+	a.Aliases = aliases
+	return a
 }
+
+// Builtin returns the app list compiled into this build. It is what kb uses
+// until the license server's catalogue has been read once (see catalog.go):
+// from then on the server's list replaces it, so a new app needs no kb
+// release.
+func Builtin() []App {
+	return []App{
+		row("kb_pro", "standard"),
+		row("kb_compta", "standard"),
+		row("kb_cheque", "standard"),
+		row("kb_facilite", "standard"),
+		row("kb_print", "standard"),
+		aliased("kb_rh", "full", "HR2025"),
+		row("kb_distri", "full"),
+		row("kb_commercial", "full"),
+		aliased("kb_impexp", "full", "AchatsExtern"),
+		row("kb_lending", "full"),
+	}
+}
+
+// All is the list of KB-Developpement apps available for installation: the
+// built-in list, replaced by the license server's catalogue once it is known
+// (Use).
+var All = Builtin()
 
 // Framework is the internal identity of the KB Frappe fork: license id
 // kb_frappe, installed as directory and package "frappe", release line 1. It
@@ -84,8 +114,10 @@ var Framework = App{
 	Directory: "frappe",
 }
 
-// ByName returns the registry row (or the framework identity) for a license id.
+// ByName returns the registry row (or the framework identity) for a license
+// id. An older identifier finds the app it names today.
 func ByName(name string) (App, bool) {
+	name = Canon(name)
 	for _, a := range All {
 		if a.Name == name {
 			return a, true

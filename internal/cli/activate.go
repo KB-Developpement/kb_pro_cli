@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 
+	"github.com/KB-Developpement/kb_pro_cli/internal/config"
 	"github.com/KB-Developpement/kb_pro_cli/internal/license"
 	"github.com/KB-Developpement/kb_pro_cli/internal/ui"
 )
@@ -65,6 +67,8 @@ func runActivate(keyFile string, prompt bool, input io.Reader) error {
 		return err
 	}
 
+	adoptBenchConfigDir()
+
 	// Captured before activation succeeds and overwrites the cache: it names the
 	// seat an administrator has to release when the key is already at its limit.
 	previousFingerprint := license.PreviousFingerprint()
@@ -103,6 +107,10 @@ func runActivate(keyFile string, prompt bool, input io.Reader) error {
 	}
 	// This installation now holds a live activation; the stashed one is history.
 	license.ClearPreviousFingerprint()
+
+	// The app list is the server's: read it now so the first install already
+	// offers every app of the license. Best effort.
+	refreshCatalog(context.Background(), config.ResolveLicenseServerURL(), token, true)
 
 	if !globalFlags.Quiet {
 		fmt.Fprintln(os.Stdout, ui.Success.Render("License activated successfully."))

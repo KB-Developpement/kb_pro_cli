@@ -24,6 +24,7 @@ func newLicenseCmd() *cobra.Command {
 			return runLicenseStatus(cmd.Context())
 		},
 	}
+	cmd.AddCommand(newLicenseRelocateCmd())
 	return cmd
 }
 

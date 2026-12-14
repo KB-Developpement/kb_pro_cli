@@ -108,7 +108,7 @@ func runManage(ctx context.Context, site string, force bool) error {
 func runManageUninstall(ctx context.Context, site string, installed map[string]bool, force bool) error {
 	var selectable []apps.App
 	for _, app := range apps.All {
-		if installed[app.Name] {
+		if installed[app.PackageName()] {
 			selectable = append(selectable, app)
 		}
 	}
@@ -181,7 +181,7 @@ func runManageRemove(ctx context.Context, site string, installed, inBench map[st
 	options := make([]huh.Option[string], len(selectable))
 	for i, app := range selectable {
 		label := app.Name
-		if installed[app.Name] {
+		if installed[app.PackageName()] {
 			label += "  (will also uninstall from site)"
 		}
 		options[i] = huh.NewOption(label, app.Name)

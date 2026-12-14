@@ -10,6 +10,8 @@ import (
 	"os"
 	"sync/atomic"
 	"time"
+
+	registry "github.com/KB-Developpement/kb_pro_cli/internal/apps"
 )
 
 const checkInterval = 24 * time.Hour
@@ -280,6 +282,9 @@ func AllowedSet() map[string]bool {
 	m := make(map[string]bool, len(apps))
 	for _, a := range apps {
 		m[a] = true
+		// A license written with an older identifier (HR2025) covers the
+		// app under its current one (kb_rh).
+		m[registry.Canon(a)] = true
 	}
 	return m
 }

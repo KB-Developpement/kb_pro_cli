@@ -51,6 +51,7 @@ or manage apps from the KB-Developpement GitHub organisation.`,
 		if globalFlags.NoColor {
 			ui.DisableColors()
 		}
+		loadCachedCatalog()
 		if cmd.Annotations["skipChecks"] != "true" {
 			runUpdateCheck()
 		}

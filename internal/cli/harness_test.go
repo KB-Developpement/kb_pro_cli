@@ -32,6 +32,9 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	errlog.SetDir(dir)
+	// The suite's license-server stubs answer the requests a test expects and
+	// nothing else; the catalogue tests turn the refresh back on.
+	catalogAutoRefresh = false
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
