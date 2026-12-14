@@ -286,7 +286,7 @@ func doSiteInstall(ctx context.Context, site string, preselected []string) error
 
 	var selectable []apps.App
 	for _, app := range apps.All {
-		if inBench[app.Dir()] && !installed[app.Name] && allowedSet[app.Name] {
+		if inBench[app.Dir()] && !installed[app.PackageName()] && allowedSet[app.Name] {
 			selectable = append(selectable, app)
 		}
 	}
@@ -359,7 +359,7 @@ func planInstall(all []apps.App, allowed map[string]bool, inBench, installed map
 func installSelectable(all []apps.App, allowed map[string]bool, installed map[string]bool) []apps.App {
 	var selectable []apps.App
 	for _, app := range all {
-		if allowed[app.Name] && !installed[app.Name] {
+		if allowed[app.Name] && !installed[app.PackageName()] {
 			selectable = append(selectable, app)
 		}
 	}
@@ -410,7 +410,7 @@ func doInstall(ctx context.Context, site string, preselected []string, versionFr
 			switch {
 			case !allowedSet[app.Name]:
 				notLicensed = append(notLicensed, app.Name)
-			case installed[app.Name]:
+			case installed[app.PackageName()]:
 				alreadyInstalled = append(alreadyInstalled, app.Name)
 			}
 		}
@@ -668,8 +668,8 @@ func siteInstallApps(ctx context.Context, site string, names []string) []install
 
 // ── Selection + misc helpers ──────────────────────────────────────────────────
 
-// licenseTokenAndServer runs a license sync check and returns the cached token and server URL.
-func licenseTokenAndServer(ctx context.Context) (token, serverURL string, err error) {
+// licenseAccess runs a license sync check and returns the cached token and server URL.
+func licenseAccess(ctx context.Context) (token, serverURL string, err error) {
 	if err = syncLicenseFn(ctx); err != nil {
 		return
 	}
@@ -683,6 +683,17 @@ func licenseTokenAndServer(ctx context.Context) (token, serverURL string, err er
 		return
 	}
 	serverURL = config.ResolveLicenseServerURL()
+	return
+}
+
+// licenseTokenAndServer is licenseAccess followed by a refresh of the app
+// catalogue when the cached one is old, so the operation sees the apps the
+// server knows today.
+func licenseTokenAndServer(ctx context.Context) (token, serverURL string, err error) {
+	if token, serverURL, err = licenseAccess(ctx); err != nil {
+		return
+	}
+	refreshCatalog(ctx, serverURL, token, false)
 	return
 }
 

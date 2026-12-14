@@ -211,7 +211,9 @@ func checkUpdates(ctx context.Context, spin bool) ([]updateRow, error) {
 	if len(installs) == 0 {
 		return []updateRow{}, nil
 	}
-	token, serverURL, err := licenseTokenAndServer(ctx)
+	// licenseAccess, not licenseTokenAndServer: the answer fetched below
+	// carries the catalogue itself.
+	token, serverURL, err := licenseAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -229,6 +231,7 @@ func checkUpdates(ctx context.Context, spin bool) ([]updateRow, error) {
 	if err != nil {
 		return nil, err
 	}
+	useCatalog(serverURL, resp.Catalog)
 	return compareApps(installs, resp), nil
 }
 

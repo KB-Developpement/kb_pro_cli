@@ -67,7 +67,7 @@ func TestAdoptUntouchedBench(t *testing.T) {
 		}
 	}
 	// kb upgrade still iterates the same apps.All: the framework is not in it.
-	if len(apps.All) != 9 {
+	if len(apps.All) != 10 {
 		t.Errorf("apps.All has %d rows", len(apps.All))
 	}
 	for _, a := range apps.All {

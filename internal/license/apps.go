@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/KB-Developpement/kb_pro_cli/internal/apps"
 	"github.com/KB-Developpement/kb_pro_cli/internal/ident"
 	"github.com/KB-Developpement/kb_pro_cli/internal/version"
 )
@@ -38,6 +39,10 @@ var errKeyRE = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 type AppsResponse struct {
 	CheckedAt string     `json:"checked_at"`
 	Apps      []AppEntry `json:"apps"`
+	// Catalog is every app the server knows, licensed or not. A server older
+	// than the catalogue does not send it; kb then keeps its built-in list.
+	// The entries are validated by apps.FromCatalog, not here.
+	Catalog []apps.CatalogEntry `json:"catalog"`
 }
 
 // AppEntry is one app of the answer. Error is "line_not_found" when the server
