@@ -224,6 +224,10 @@ func (e *StockRefusal) Error() string {
 // tracked change and no untracked non-ignored file; no stash; no linked
 // worktree; no merge, rebase, cherry-pick or revert in progress; exactly one
 // local branch, with an upstream, checked out; and no local commit ahead of it.
+//
+// One exception to "no tracked change": the files a bench manager patches in
+// stock Frappe to serve socket.io through its proxy (benchManagerPatched). A
+// fresh ffm bench always carries them, and the directory is replaced anyway.
 func CheckStockFrappe() error {
 	frappeDir := filepath.Join(benchDir(), "apps", "frappe")
 	gitDir := filepath.Join(frappeDir, ".git")
@@ -259,7 +263,7 @@ func CheckStockFrappe() error {
 	if err != nil {
 		return refuse("%v", err)
 	}
-	if strings.TrimSpace(out) != "" {
+	if !onlyBenchManagerPatches(out) {
 		return refuse("there are tracked changes or untracked files")
 	}
 	if out, err = gitIn(frappeDir, "stash", "list"); err != nil {
@@ -298,4 +302,29 @@ func CheckStockFrappe() error {
 		return refuse("it has local commits not in its upstream")
 	}
 	return nil
+}
+
+// benchManagerPatched are the tracked files of stock Frappe that ffm edits in
+// place when it creates a bench (socket.io through its proxy). KB Frappe
+// carries the realtime changes itself and ffm re-applies app.html at restart.
+var benchManagerPatched = map[string]bool{
+	"frappe/www/app.html":                  true,
+	"realtime/middlewares/authenticate.js": true,
+	"realtime/utils.js":                    true,
+}
+
+// onlyBenchManagerPatches reports whether `git status --porcelain` output
+// shows nothing but unstaged edits of the benchManagerPatched files. Anything
+// else (another file, a staged change, a deletion, a rename, an untracked
+// file) is a change kb must not discard.
+func onlyBenchManagerPatches(porcelain string) bool {
+	for _, line := range strings.Split(porcelain, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if len(line) < 4 || line[:3] != " M " || !benchManagerPatched[line[3:]] {
+			return false
+		}
+	}
+	return true
 }

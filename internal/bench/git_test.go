@@ -233,3 +233,25 @@ func TestCheckStockFrappe(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyBenchManagerPatches(t *testing.T) {
+	for _, c := range []struct {
+		name, out string
+		want      bool
+	}{
+		{"clean", "", true},
+		{"the three ffm patches", " M frappe/www/app.html\n M realtime/middlewares/authenticate.js\n M realtime/utils.js\n", true},
+		{"one of them", " M frappe/www/app.html\n", true},
+		{"another file too", " M frappe/www/app.html\n M README.md\n", false},
+		{"staged edit of a patched file", "M  frappe/www/app.html\n", false},
+		{"staged and edited again", "MM frappe/www/app.html\n", false},
+		{"deleted", " D realtime/utils.js\n", false},
+		{"untracked", "?? new.py\n", false},
+		{"rename onto a patched path", "R  x.js -> realtime/utils.js\n", false},
+		{"quoted path", " M \"frappe/www/app.html\"\n", false},
+	} {
+		if got := onlyBenchManagerPatches(c.out); got != c.want {
+			t.Errorf("%s: got %t, want %t", c.name, got, c.want)
+		}
+	}
+}
